@@ -381,6 +381,7 @@ class MainActivity : AppCompatActivity() {
             // 読み込み直すと再生は止まるので、ミニプレーヤーは閉じる
             if (miniActive) closeMini(pause = false)
             webYT.reload()
+            installViewerGuard(webX)
             webX.reload()
         }
     }
@@ -557,6 +558,7 @@ class MainActivity : AppCompatActivity() {
             old.destroy()
         } catch (_: Throwable) {}
         // 前のプロファイルの X のページに結びついた状態は持ち越さない
+        viewerScript = null
         lastUrlX = null
         lastIndexX = -1
 
@@ -655,7 +657,11 @@ class MainActivity : AppCompatActivity() {
         web.settings.setSupportMultipleWindows(false)
         web.settings.domStorageEnabled = true
         web.settings.mediaPlaybackRequiresUserGesture = false
-        val inject = assets.open(service.script).bufferedReader().use { it.readText() }
+        val rules = assets.open(service.script).bufferedReader().use { it.readText() }
+        val inject = if (service == Service.X) {
+            installViewerGuard(web)
+            viewerGuard + "\n" + rules
+        } else rules
         // PiP 用の再生状態の通知は YouTube だけに入れる（X では PiP に入らない）
         val pipTracker = if (service == Service.YOUTUBE) "\n" + JS_PIP_TRACKER else ""
         if (service == Service.YOUTUBE) web.addJavascriptInterface(PipBridge(web), PIP_BRIDGE)
@@ -928,6 +934,23 @@ class MainActivity : AppCompatActivity() {
         } else {
             controller.show(WindowInsetsCompat.Type.systemBars())
         }
+    }
+
+    private val viewerGuard by lazy { assets.open("rules/x4.js").bufferedReader().use { it.readText() } }
+    private var viewerScript: androidx.webkit.ScriptHandler? = null
+
+    // X が履歴 API や capture リスナーを登録する前に実行する。
+    private fun installViewerGuard(web: WebView) {
+        try {
+            viewerScript?.remove()
+            viewerScript = null
+            if (Prefs.ruleActive(this, "X-4") &&
+                androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                viewerScript = androidx.webkit.WebViewCompat.addDocumentStartJavaScript(
+                    web, viewerGuard, setOf("https://x.com", "https://*.x.com", "https://twitter.com", "https://*.twitter.com")
+                )
+            }
+        } catch (_: Throwable) { /* injectRules で再試行 */ }
     }
 
     private fun injectRules(view: WebView, script: String) {
@@ -1538,7 +1561,16 @@ class MainActivity : AppCompatActivity() {
                 Service.YOUTUBE -> handleYouTubeNavigation(url)
                 Service.X -> handleXNavigation(view, url, isSpa)
             }
-            if (block && isSpa) view.post { cancelSpaNavigation(view, service) }
+            if (block && isSpa) {
+                // replaceState では戻るとビューア自体を閉じるので、置換前の URL を復元する。
+                val restore = if (service == Service.X && lastIndexX >= 0 &&
+                    view.copyBackForwardList().currentIndex == lastIndexX) lastUrlX else null
+                view.post {
+                    if (restore != null) {
+                        if (view === webX && view.url == url.toString()) view.loadUrl(restore)
+                    } else cancelSpaNavigation(view, service)
+                }
+            }
             block
         } catch (_: Throwable) {
             false // フェイルオープン
@@ -1566,7 +1598,7 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * X-4: メディアビューアから別の投稿のメディアへ移る遷移を止める（同じ投稿の2枚目以降は通す）。
-     * ページの中で起きる遷移（動画が終わった後・スクロールでの次の動画）は rules/x.js の X-4 ブロックが発生側で止める。
+     * ページ内の自動遷移は rules/x4.js が発生側で止める。
      * ここはそれをすり抜けて URL が変わった時の受け皿（VIEWER_FIX.md）。
      *
      * 「どこから来たか」は、ページ内遷移（isSpa）では WebView の履歴で決める（UPLOAD_FIX.md 症状2）。
@@ -1580,9 +1612,13 @@ class MainActivity : AppCompatActivity() {
      */
     private fun handleXNavigation(view: WebView, url: Uri, isSpa: Boolean): Boolean {
         if (!isXHost(url.host) || !Prefs.ruleActive(this, "X-4")) return false
-        val to = mediaStatusId(url) ?: return false
         val fromUrl = if (isSpa) xCameFrom(view) else lastUrlX
         val from = fromUrl?.let { mediaStatusId(Uri.parse(it)) } ?: return false
+        val to = mediaStatusId(url) ?: run {
+            // 同じ履歴位置で別投稿の詳細に差し替える自動遷移も対象。
+            if (!isSpa || lastIndexX < 0 || view.copyBackForwardList().currentIndex != lastIndexX) return false
+            statusPath.find(url.path ?: return false)?.groupValues?.get(1) ?: return false
+        }
         return to != from
     }
 
@@ -1829,12 +1865,12 @@ class MainActivity : AppCompatActivity() {
             return if (seg.size >= 2 && seg[0] == "shorts" && seg[1].isNotEmpty()) seg[1] else null
         }
 
-        /** /{user}/status/{id}/photo/{n} または /video/{n} のときの投稿 id。メディアビューアでなければ null。 */
+        // x4.js と同じく番号なし・動画専用パスも扱う。
+        private val statusPath = Regex("""/status(?:es)?/([0-9]+)(?:/|$)""")
+        private val mediaPath = Regex("""/(?:status(?:es)?/([0-9]+)/(?:photo|video)|i/(?:web/)?videos?/([0-9]+))(?:/|$)""")
         fun mediaStatusId(url: Uri): String? {
-            val seg = url.pathSegments
-            val i = seg.indexOf("status")
-            if (i < 0 || seg.size < i + 3) return null
-            return if (seg[i + 2] == "photo" || seg[i + 2] == "video") seg[i + 1] else null
+            val match = mediaPath.find(url.path ?: return null) ?: return null
+            return match.groups[1]?.value ?: match.groups[2]?.value
         }
     }
 }
