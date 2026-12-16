@@ -1121,7 +1121,7 @@ class MainActivity : AppCompatActivity() {
             if (miniActive) layoutYtMini()
         }
         updateYtBackground()
-        webYT.evaluateJavascript(JS_PIP_OFF, null)
+        webYT.evaluateJavascript(if (miniActive) JS_PIP_OFF else JS_VIDEO_RESET, null)
     }
 
     /**
@@ -1417,7 +1417,7 @@ class MainActivity : AppCompatActivity() {
         hideMiniControls()
         layoutYtFull(keepOnTop = false)
         updateYtBackground()
-        webYT.evaluateJavascript(JS_MINI_OFF, null)
+        webYT.evaluateJavascript(if (pipViewActive) JS_MINI_OFF else JS_VIDEO_RESET, null)
     }
 
     /** ミニプレーヤーを終了する（簡易コントローラーの×など）。YouTube の WebView は X 表示中なら従来どおり隠す。 */
@@ -1764,7 +1764,10 @@ class MainActivity : AppCompatActivity() {
       de.removeAttribute('data-slite-mini');
       de.removeAttribute('data-slite-pip');
       var s0 = document.getElementById('slite-video-style');
-      if (s0) s0.remove();
+      if (s0) {
+        s0.remove();
+        window.dispatchEvent(new Event('slite-video-exit'));
+      }
       clearMarks();
     }
     if (!ON) {
@@ -1785,6 +1788,8 @@ class MainActivity : AppCompatActivity() {
       v.setAttribute('data-slite-v', '1');
       for (var p = v.parentElement; p && p !== de; p = p.parentElement) p.setAttribute('data-slite-a', '1');
     }
+    if (!de.hasAttribute('data-slite-mini') && !de.hasAttribute('data-slite-pip'))
+      window.dispatchEvent(new Event('slite-video-enter'));
     de.setAttribute(F, '1');
     if (!document.getElementById('slite-video-style')) {
       function sel(suffix) { return FLAGS.map(function (f) { return f + suffix; }).join(','); }

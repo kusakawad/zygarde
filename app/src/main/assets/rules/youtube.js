@@ -197,38 +197,144 @@
       document.addEventListener('loadedmetadata', schedule, true);
     }
 
-    // ---------- YT-13: 動画下の情報エリア（トグル、既定 ON） ----------
+    var metadata = 'ytm-slim-video-metadata-renderer, ytm-slim-video-metadata-section-renderer, ytm-video-metadata-renderer, ' +
+      'ytm-watch-metadata, ytd-watch-metadata, .slim-video-metadata, #above-the-fold';
+    var watchRoot = 'ytm-watch, ytm-single-column-watch-next-results-renderer, ytd-watch-flexy #primary';
+    var titleBlock = 'ytm-slim-video-information-renderer, .slim-video-information, ' +
+      '.slim-video-metadata-title, .slim-video-information-title, #title, h1, [role="heading"][aria-level="1"]';
+    var boundary = 'video, #player, #movie_player, ytm-player, ytd-player, ' +
+      'ytm-comment-section-renderer, ytd-comments, ytm-comment-thread-renderer, ytd-comment-thread-renderer, ' +
+      'ytm-engagement-panel-section-list-renderer, ytd-engagement-panel-section-list-renderer, ' +
+      '[role="dialog"], ytm-live-chat-frame, ytd-live-chat-frame, ytm-playlist-panel-renderer, ' +
+      'ytm-compact-video-renderer, ytm-video-with-context-renderer, ytm-rich-item-renderer, ' +
+      'ytm-reel-shelf-renderer, ytd-compact-video-renderer, [section-identifier="related-items"]';
+    function watchTitle() {
+      var scope = document.querySelector(metadata) || document.querySelector(watchRoot) || document.querySelector('ytm-app');
+      if (!scope) return null;
+      var title = scope.querySelector('.slim-video-information-title, .slim-video-metadata-title, h1') ||
+        scope.querySelector(titleBlock);
+      return title && !title.closest(boundary) ? title : null;
+    }
+
+    // WATCHFIX3: 小窓中の resize は解除後の配置を保証しない。通常表示で再計測する。
+    var restoredUrl, wasAtTop, adjusted, offset = 0, transition = 0;
+    var measuredVideo, sizeObserver;
+    function observeVideo(video) {
+      if (measuredVideo === video || !window.ResizeObserver) return;
+      if (!sizeObserver) sizeObserver = new ResizeObserver(schedule);
+      sizeObserver.disconnect();
+      measuredVideo = video;
+      if (video) sizeObserver.observe(video);
+    }
+    function clearOffset() {
+      if (adjusted) adjusted.style.removeProperty('--slite-title-margin');
+      adjusted = null;
+      offset = 0;
+    }
+    function alignTitle() {
+      if (!restoredUrl) return;
+      if (location.href !== restoredUrl || path() !== '/watch') {
+        restoredUrl = null;
+        observeVideo(null);
+        return clearOffset();
+      }
+      if (document.fullscreenElement || document.documentElement.matches('[data-slite-mini],[data-slite-pip]')) return;
+      var title = watchTitle();
+      if (title !== adjusted) clearOffset();
+      if (!title || scrollY > 1 || !title.offsetHeight) return;
+      var video = document.querySelector('#movie_player video, #player video, ytm-player video') ||
+        document.querySelector('video');
+      observeVideo(video);
+      if (!video) return;
+      var box = video.getBoundingClientRect();
+      if (box.width < document.documentElement.clientWidth * 0.85 || box.height <= 0 ||
+          box.bottom >= innerHeight || box.top < -2) return;
+      var rect = title.getBoundingClientRect();
+      var needed = Math.ceil(box.bottom - rect.top + offset);
+      if (needed <= 0 || needed > Math.max(96, rect.height)) return clearOffset();
+      if (needed === offset) return;
+      clearOffset();
+      adjusted = title;
+      offset = needed;
+      title.style.setProperty('--slite-title-margin', (parseFloat(getComputedStyle(title).marginTop) || 0) + needed + 'px');
+    }
+    if (on('YT-12')) {
+      cssRules.push('html[data-slite-watch]:not([data-slite-mini],[data-slite-pip],:has(:fullscreen)) ' +
+        '[style*="--slite-title-margin"] { margin-top:var(--slite-title-margin) !important; }');
+      window.addEventListener('slite-video-enter', function () {
+        transition++;
+        wasAtTop = scrollY <= 1;
+        restoredUrl = null;
+        observeVideo(null);
+        clearOffset();
+      });
+      window.addEventListener('slite-video-exit', function () {
+        var url = location.href, token = ++transition;
+        if (path() !== '/watch') return;
+        restoredUrl = url;
+        schedule();
+        var refreshed = false;
+        function refresh() {
+          if (token !== transition || location.href !== url || document.fullscreenElement ||
+              document.documentElement.matches('[data-slite-mini],[data-slite-pip]')) return;
+          if (!refreshed) {
+            refreshed = true;
+            if (wasAtTop && scrollY > 0) window.scrollTo({top: 0, behavior: 'instant'});
+            window.dispatchEvent(new Event('resize'));
+          }
+          alignWatchPlayer(true);
+          alignTitle();
+        }
+        requestAnimationFrame(function () { requestAnimationFrame(refresh); });
+        // WebView の再表示中は描画フレームが保留される場合がある。
+        setTimeout(refresh, 100);
+        setTimeout(refresh, 350);
+      });
+      window.addEventListener('scroll', function () {
+        if (restoredUrl && scrollY <= 1) schedule();
+      }, {passive:true});
+      domRules.push({id:'YT-12', fn:alignTitle});
+    }
+
+    // ---------- YT-13: タイトルの枝を残し、後続の情報欄を外側からまとめて隠す ----------
     rule('YT-13', '[data-slite-watch-info] { display:none !important; }', function () {
       var targets = new Set();
-      var protectedArea = 'video, #player, #movie_player, ytm-player, ytd-player, ' +
-        '#comments, ytd-comments, ytm-comment-section-renderer, ytm-comment-thread-renderer, ' +
-        'ytd-comment-thread-renderer, ytm-engagement-panel-section-list-renderer, [role="dialog"]';
-      function mark(el) {
-        if (el && !el.closest(protectedArea) && !el.querySelector(protectedArea)) targets.add(el);
+      var preview = '[section-identifier="comments-entry-point"], ytm-comments-entry-point-header-renderer, ' +
+        'comments-entry-point-header-view-model, ytm-comments-entry-point-renderer, ytm-comments-entry-point-teaser-renderer, ' +
+        '[aria-label^="コメント"], [aria-label^="Comments" i], ' +
+        '[aria-controls="engagement-panel-comments-section"], [class*="comments-entry-point"]';
+      var info = preview + ', ytm-slim-owner-renderer, ytm-slim-video-action-bar-renderer, ' +
+        'ytm-subscribe-button-renderer, subscribe-button-view-model, [aria-label*="登録"], ' +
+        '[aria-label*="subscribe" i], [aria-label*="共有"], [aria-label*="share" i], a[href^="/@"], a[href^="/channel/"]';
+      function contains(el, selector) { return el.matches(selector) || el.querySelector(selector); }
+      function collect(el, inside) {
+        if (el.matches(boundary + ', ytm-video-renderer, ytd-video-renderer, ytm-channel-renderer') || el.matches('script, style, template')) return;
+        if (el.matches('#comments')) return;
+        if (el.matches('a[href^="/watch"]')) return;
+        if (el.querySelector(boundary + ', #comments, a[href^="/watch"]')) {
+          Array.from(el.children).forEach(function (child) { collect(child, inside); });
+        } else if (inside || contains(el, info)) targets.add(el);
       }
       if (path() === '/watch' || path().indexOf('/live/') === 0) {
-        each('ytm-slim-video-metadata-renderer, ytm-video-metadata-renderer, ytm-slim-video-information-renderer, ' +
-             'ytm-slim-owner-renderer, ytm-slim-video-action-bar-renderer, ytd-watch-metadata, ' +
-             'ytm-comments-entry-point-header-renderer, [section-identifier="comments-entry-point"], ' +
-             'comments-entry-point-header-view-model, [aria-controls="engagement-panel-comments-section"]', mark);
-
-        // タグ名が変わった場合は、チャンネルリンクと登録操作、または評価と共有が並ぶ行を探す。
-        each('ytm-watch, ytm-single-column-watch-next-results-renderer, ytd-watch-flexy #primary', function (root) {
-          var subscribe = 'ytm-subscribe-button-renderer, subscribe-button-view-model, ' +
-            '[aria-label*="登録"], [aria-label*="subscribe" i]';
-          var share = '[aria-label*="共有"], [aria-label*="share" i]';
-          root.querySelectorAll('a[href^="/@"], a[href^="/channel/"], [aria-label*="高評価"], ' +
-            '[aria-label*="like" i], like-button-view-model').forEach(function (anchor) {
-            if (anchor.closest(protectedArea + ', ytm-compact-video-renderer, ytm-video-with-context-renderer, ' +
-                'ytm-item-section-renderer[section-identifier="comments-entry-point"]')) return;
-            var partner = anchor.matches('a[href]') ? subscribe : share;
-            var row = anchor.parentElement;
-            for (var i = 0; row && row !== root && i < 5; i++, row = row.parentElement) {
-              if (row.matches('main, ytm-item-section-renderer, ytm-single-column-watch-next-results-renderer') ||
-                  row.querySelector('a[href^="/watch"], ytm-live-chat-frame, ytd-live-chat-frame')) break;
-              if (row.querySelector(partner)) { mark(row); break; }
+        var title = watchTitle();
+        var meta = title && title.closest(metadata);
+        var root = title && title.closest(watchRoot + ', ytm-app');
+        if (title) {
+          for (var branch = title; branch && branch !== root && branch !== document.body; branch = branch.parentElement) {
+            var inside = meta && branch !== meta && meta.contains(branch) &&
+              !branch.parentElement.closest('ytm-slim-video-information-renderer, .slim-video-information, #title');
+            if (!meta && !root) break;
+            for (var next = branch.nextElementSibling; next; next = next.nextElementSibling) {
+              if (!inside && contains(next, boundary) && !contains(next, info)) break;
+              collect(next, inside);
             }
-          });
+            if (!root && branch === meta) break;
+          }
+        }
+        // 別セクションにあるプレビューも本文の外だけ対象にする。
+        each('ytm-comments-entry-point-header-renderer, comments-entry-point-header-view-model, ' +
+             '[section-identifier="comments-entry-point"], ytm-slim-owner-renderer, ytm-slim-video-action-bar-renderer', function (el) {
+          if (!el.closest(boundary) && !el.contains(title) && !el.querySelector(boundary)) targets.add(el);
         });
       }
       // SPA 遷移やコメント本体の遅延読み込みで対象外になった親を戻す。
