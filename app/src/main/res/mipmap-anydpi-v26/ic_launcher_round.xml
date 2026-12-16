@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 前景は zygarde_icon.png の「Z」を透過化した PNG（mipmap-*dpi/ic_launcher_foreground.png）。
+     Z の最も遠い点が中心から 31dp 以内（安全領域 33dp の内側）。単色アイコンも同じ PNG の形を使う -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+    <monochrome android:drawable="@mipmap/ic_launcher_foreground" />
+</adaptive-icon>

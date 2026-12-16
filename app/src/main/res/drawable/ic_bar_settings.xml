@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 歯車：8枚歯＋中央の穴（自作） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FF000000" android:fillType="evenOdd"
+        android:pathData="M19.54,9.33 L22.25,9.71 L22.25,14.29 L19.54,14.67 L19.22,15.45 L20.87,17.63 L17.63,20.87 L15.45,19.22 L14.67,19.54 L14.29,22.25 L9.71,22.25 L9.33,19.54 L8.55,19.22 L6.37,20.87 L3.13,17.63 L4.78,15.45 L4.46,14.67 L1.75,14.29 L1.75,9.71 L4.46,9.33 L4.78,8.55 L3.13,6.37 L6.37,3.13 L8.55,4.78 L9.33,4.46 L9.71,1.75 L14.29,1.75 L14.67,4.46 L15.45,4.78 L17.63,3.13 L20.87,6.37 L19.22,8.55 Z M15.2,12 A3.2,3.2 0 1,0 8.8,12 A3.2,3.2 0 1,0 15.2,12 Z" />
+</vector>

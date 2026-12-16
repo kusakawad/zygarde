@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- M3 の Navigation Bar に合わせた選択中インジケーター：アイコンの後ろに角丸のピル。非選択は透明 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_selected="true">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/bar_indicator" />
+            <corners android:radius="@dimen/bar_indicator_radius" />
+        </shape>
+    </item>
+    <item><color android:color="@android:color/transparent" /></item>
+</selector>

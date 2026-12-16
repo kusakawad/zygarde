@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 簡易コントローラーのボタンを押した時の丸い波紋。下地は黒いので、ボタン自体には背景を付けない -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#33FFFFFF" />

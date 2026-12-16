@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- バーの背景：サーフェス色＋上端 1dp の区切り線 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><color android:color="@color/bar_background" /></item>
+    <item android:gravity="top" android:height="1dp"><color android:color="@color/bar_divider" /></item>
+</layer-list>

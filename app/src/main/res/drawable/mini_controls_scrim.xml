@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ミニプレーヤーの簡易コントローラーの下地（MINI_GESTURE.md 3）。小窓全体を半透明の黒で覆い、白いアイコンを見やすくする。
+     角は小窓と同じ丸み -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="@dimen/mini_radius" />
+    <solid android:color="@color/mini_controls_scrim" />
+</shape>

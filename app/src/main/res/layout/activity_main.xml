@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@color/bar_background">
+    <!-- WebView 領域。YouTube・X の WebView は MainActivity がコードで作り、先頭（0番・1番）に入れる。
+         プロファイル（ACCOUNTS.md）は WebView を作った直後にしか設定できないため、切り替えのたびに作り直す -->
+    <FrameLayout android:id="@+id/webArea"
+        android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+
+        <!-- 小窓で再生（PiP）ボタン。YouTube で動画を再生している時だけ MainActivity が表示する。
+             下部バーには触れず、WebView 領域の右下に浮かせる -->
+        <ImageButton android:id="@+id/btnPip"
+            android:layout_width="@dimen/pip_button_touch" android:layout_height="@dimen/pip_button_touch"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="@dimen/pip_button_margin"
+            android:padding="@dimen/pip_button_icon_pad"
+            android:background="@drawable/pip_button_background"
+            android:src="@drawable/ic_pip"
+            android:scaleType="fitCenter"
+            android:tint="@color/pip_button_icon"
+            android:contentDescription="小窓で再生"
+            android:tooltipText="小窓で再生"
+            android:visibility="gone" />
+
+        <!-- アプリ内ミニプレーヤー（MINIPLAYER.md）の操作用の透明な層。X 表示中に YouTube の WebView を
+             右下の小窓にした時だけ、小窓と同じ位置・大きさで表示する（大きさは MainActivity がコードで合わせる）。
+             通常はボタンを出さない（MINI_GESTURE.md）。1本指で動かすとドラッグ、2本指でピンチすると大きさが変わり、
+             1本指の短いタップで簡易コントローラー（miniControls）を出し入れする。
+             splitMotionEvents="false" は、2本目の指がコントローラーのボタンの上に置かれてもピンチとして受けるため -->
+        <FrameLayout android:id="@+id/miniOverlay"
+            android:layout_width="@dimen/mini_width" android:layout_height="@dimen/mini_height"
+            android:layout_gravity="bottom|end"
+            android:layout_marginStart="@dimen/mini_margin"
+            android:layout_marginTop="@dimen/mini_margin"
+            android:layout_marginEnd="@dimen/mini_margin"
+            android:layout_marginBottom="@dimen/mini_margin_bottom"
+            android:background="@drawable/mini_overlay_background"
+            android:elevation="@dimen/mini_overlay_elevation"
+            android:splitMotionEvents="false"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="ミニプレーヤーの操作を表示"
+            android:visibility="gone">
+            <!-- 簡易コントローラー（MINI_GESTURE.md 3）。半透明の黒を小窓全体に敷き、
+                 左上に YouTube に戻る、中央に再生/一時停止、右上に閉じるを置く。数秒で自動で消える -->
+            <FrameLayout android:id="@+id/miniControls"
+                android:splitMotionEvents="false"
+                android:layout_width="match_parent" android:layout_height="match_parent"
+                android:background="@drawable/mini_controls_scrim"
+                android:visibility="gone">
+                <ImageButton android:id="@+id/miniBack"
+                    android:layout_width="@dimen/mini_control_touch" android:layout_height="@dimen/mini_control_touch"
+                    android:layout_gravity="top|start"
+                    android:padding="@dimen/mini_control_icon_pad"
+                    android:background="@drawable/mini_control_ripple"
+                    android:src="@drawable/ic_mini_expand"
+                    android:scaleType="fitCenter"
+                    android:tint="@color/pip_button_icon"
+                    android:contentDescription="YouTube に戻る"
+                    android:tooltipText="YouTube に戻る" />
+                <ImageButton android:id="@+id/miniPlayPause"
+                    android:layout_width="@dimen/mini_control_touch" android:layout_height="@dimen/mini_control_touch"
+                    android:layout_gravity="center"
+                    android:padding="@dimen/mini_play_icon_pad"
+                    android:background="@drawable/mini_control_ripple"
+                    android:src="@drawable/ic_pip_pause"
+                    android:scaleType="fitCenter"
+                    android:tint="@color/pip_button_icon"
+                    android:contentDescription="一時停止"
+                    android:tooltipText="一時停止" />
+                <ImageButton android:id="@+id/miniClose"
+                    android:layout_width="@dimen/mini_control_touch" android:layout_height="@dimen/mini_control_touch"
+                    android:layout_gravity="top|end"
+                    android:padding="@dimen/mini_control_icon_pad"
+                    android:background="@drawable/mini_control_ripple"
+                    android:src="@drawable/ic_mini_close"
+                    android:scaleType="fitCenter"
+                    android:tint="@color/pip_button_icon"
+                    android:contentDescription="ミニプレーヤーを閉じる"
+                    android:tooltipText="ミニプレーヤーを閉じる" />
+            </FrameLayout>
+        </FrameLayout>
+    </FrameLayout>
+
+    <!-- 下部バー：高さ 52dp、サーフェス色＋上端 1dp の区切り線。3セグメント等幅（アイコン＋11sp ラベル）。
+         選択中はアイコンの後ろに M3 式のピル型インジケーター（styles.xml の BarIcon） -->
+    <LinearLayout android:id="@+id/bottomBar"
+        android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:background="@drawable/bar_background">
+
+        <LinearLayout android:id="@+id/btnYT" style="@style/BarSegment">
+            <ImageView style="@style/BarIcon" android:src="@drawable/ic_bar_youtube" />
+            <TextView android:id="@+id/lblYT" style="@style/BarLabel" android:text="YouTube" />
+        </LinearLayout>
+
+        <!-- 長押しでプロファイル切替（ACCOUNTS.md 2）。右上の小さな数字が選択中のプロファイル -->
+        <LinearLayout android:id="@+id/btnX" style="@style/BarSegment" android:longClickable="true">
+            <FrameLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:duplicateParentState="true">
+                <ImageView style="@style/BarIcon" android:src="@drawable/ic_bar_x" />
+                <TextView android:id="@+id/badgeProfile"
+                    android:layout_width="@dimen/profile_badge_size" android:layout_height="@dimen/profile_badge_size"
+                    android:layout_gravity="top|end"
+                    android:layout_marginEnd="@dimen/profile_badge_margin_end"
+                    android:background="@drawable/profile_badge_background"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="@color/bar_background"
+                    android:textSize="@dimen/profile_badge_text"
+                    android:textStyle="bold"
+                    android:importantForAccessibility="no"
+                    android:text="1" />
+            </FrameLayout>
+            <TextView android:id="@+id/lblX" style="@style/BarLabel" android:text="X" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/btnSettings" style="@style/BarSegment">
+            <ImageView style="@style/BarIcon" android:src="@drawable/ic_bar_settings" />
+            <TextView android:id="@+id/lblSettings" style="@style/BarLabel" android:text="設定" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 設定画面のセクションのカード（M3 の large shape 16dp）。角の切り抜きは SettingsActivity が clipToOutline で行う -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/settings_card" />
+    <corners android:radius="@dimen/settings_card_radius" />
+</shape>

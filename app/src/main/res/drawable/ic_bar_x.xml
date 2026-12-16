@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 太い「\」と細い「/」を組んだ X の字形（自作。ロゴ画像は使わない） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FF000000"
+        android:pathData="M3.5,3 L8.6,3 L20.5,21 L15.4,21 Z" />
+    <path android:strokeColor="#FF000000" android:strokeWidth="1.6" android:strokeLineCap="round"
+        android:pathData="M19.6,3.4 L4.4,20.6" />
+</vector>

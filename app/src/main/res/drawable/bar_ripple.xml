@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 押した時の状態レイヤー。M3 の pressed（onSurface の 10%）に合わせ、ライト・ダークどちらでも見えるようにする。
+     マスクでセグメントの範囲内に収める -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/bar_ripple">
+    <item android:id="@android:id/mask"><color android:color="#FFFFFFFF" /></item>
+</ripple>

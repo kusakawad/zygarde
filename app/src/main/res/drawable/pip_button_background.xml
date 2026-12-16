@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 小窓ボタンの丸い背景。動画・白いページのどちらの上でも見えるよう、半透明の濃い色にする -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#33FFFFFF">
+    <item android:top="@dimen/pip_button_inset" android:bottom="@dimen/pip_button_inset"
+        android:left="@dimen/pip_button_inset" android:right="@dimen/pip_button_inset">
+        <shape android:shape="oval">
+            <solid android:color="@color/pip_button_background" />
+        </shape>
+    </item>
+</ripple>

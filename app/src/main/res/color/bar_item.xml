@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- セグメントのアイコンとラベルの色。選択中は濃い色、非選択はグレー -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="@color/bar_selected" android:state_selected="true" />
+    <item android:color="@color/bar_unselected" />
+</selector>

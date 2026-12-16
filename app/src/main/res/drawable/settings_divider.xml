@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- カード内の行の区切り（1dp）。左は項目名の書き出し位置（16dp）にそろえる -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetLeft="@dimen/settings_row_pad_start">
+    <shape android:shape="rectangle">
+        <solid android:color="@color/settings_divider" />
+        <size android:height="1dp" />
+    </shape>
+</inset>

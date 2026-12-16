@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="bar_height">52dp</dimen>
+    <dimen name="bar_label_size">11sp</dimen>
+    <!-- 選択中インジケーター。M3 標準は 64x32dp だが、52dp のバーに収めるため 56x28dp にしている -->
+    <dimen name="bar_indicator_width">56dp</dimen>
+    <dimen name="bar_indicator_height">28dp</dimen>
+    <dimen name="bar_indicator_radius">14dp</dimen>
+    <!-- インジケーター内でアイコンを M3 標準の 24dp に保つための内側余白（56-16x2=24、28-2x2=24） -->
+    <dimen name="bar_indicator_pad_h">16dp</dimen>
+    <dimen name="bar_indicator_pad_v">2dp</dimen>
+    <!-- 小窓ボタン（PiP）。押せる範囲は 48dp、見た目の丸は 40dp -->
+    <dimen name="pip_button_touch">48dp</dimen>
+    <dimen name="pip_button_inset">4dp</dimen>
+    <dimen name="pip_button_icon_pad">12dp</dimen>
+    <dimen name="pip_button_margin">12dp</dimen>
+    <!-- アプリ内ミニプレーヤー（MINIPLAYER.md）。16:9 の小窓。下余白は X の下部ナビ（約 53dp）に重ならない高さ -->
+    <dimen name="mini_width">192dp</dimen>
+    <dimen name="mini_height">108dp</dimen>
+    <dimen name="mini_margin">12dp</dimen>
+    <dimen name="mini_margin_bottom">64dp</dimen>
+    <dimen name="mini_radius">12dp</dimen>
+    <dimen name="mini_elevation">8dp</dimen>
+    <!-- ピンチで変えられる大きさ（MINI_GESTURE.md 2）。最小は mini_width×mini_height、最大は WebView 領域の幅の 92%（16:9）。
+         最大の割合は MainActivity の MINI_MAX_RATIO -->
+    <!-- 操作を受ける透明な層は小窓（WebView）より手前に置く -->
+    <dimen name="mini_overlay_elevation">9dp</dimen>
+    <!-- 簡易コントローラーのボタン。押せる範囲は 48dp。角のボタンのアイコンは 16dp、中央の再生/一時停止は 24dp -->
+    <dimen name="mini_control_touch">48dp</dimen>
+    <dimen name="mini_control_icon_pad">16dp</dimen>
+    <dimen name="mini_play_icon_pad">12dp</dimen>
+    <!-- X アイコン右上のプロファイル番号（ACCOUNTS.md 2）。アイコン（ピルの中央 24dp）の右上の角に重ねる -->
+    <dimen name="profile_badge_size">14dp</dimen>
+    <dimen name="profile_badge_margin_end">9dp</dimen>
+    <dimen name="profile_badge_text">9sp</dimen>
+    <!-- 設定画面（SETTINGS_UI.md）。M3 のリスト: 1行の項目 56dp、2行の項目 72dp、左 16dp・右 24dp -->
+    <dimen name="settings_page_margin">16dp</dimen>
+    <dimen name="settings_card_radius">16dp</dimen>
+    <dimen name="settings_row_min_height">56dp</dimen>
+    <dimen name="settings_row_min_height_2line">72dp</dimen>
+    <dimen name="settings_row_pad_start">16dp</dimen>
+    <dimen name="settings_row_pad_end">24dp</dimen>
+    <dimen name="settings_row_pad_vertical">12dp</dimen>
+    <!-- 項目名とスイッチの間。テキストは残りの幅に収め、スイッチの下へ回り込ませない -->
+    <dimen name="settings_switch_gap">16dp</dimen>
+    <dimen name="settings_title_size">16sp</dimen>
+    <dimen name="settings_body_size">14sp</dimen>
+    <dimen name="settings_header_size">16sp</dimen>
+    <dimen name="settings_line_extra">4dp</dimen>
+    <!-- 見出しの上の余白（セクション間）と、見出し・説明とカードの間 -->
+    <dimen name="settings_section_gap">28dp</dimen>
+    <dimen name="settings_header_gap">8dp</dimen>
+    <dimen name="settings_note_gap">8dp</dimen>
+    <!-- 見出しと説明文の書き出しを、カード内の項目名（16+16dp）にそろえる -->
+    <dimen name="settings_text_inset">16dp</dimen>
+</resources>

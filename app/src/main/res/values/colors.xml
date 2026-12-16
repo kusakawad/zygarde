@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 下部バー（ライト）。ダークは values-night/colors.xml
+         M3 の役割: background=surface、selected=onSurface、unselected=onSurfaceVariant、indicator=secondaryContainer 相当（無彩色） -->
+    <color name="bar_background">#FFFFFF</color>
+    <color name="bar_divider">#E1E3E6</color>
+    <color name="bar_selected">#0F1419</color>
+    <!-- 白背景に対して 6.05:1（11sp のラベルに必要な 4.5:1 以上） -->
+    <color name="bar_unselected">#5F6368</color>
+    <color name="bar_indicator">#E8EAED</color>
+    <!-- 押した時の状態レイヤー（bar_selected の 10%） -->
+    <color name="bar_ripple">#1A0F1419</color>
+    <!-- ランチャーアイコンの背景（ライト・ダーク共通） -->
+    <color name="launcher_background">#1F3F34</color>
+    <!-- 小窓ボタン（PiP）。ライト・ダーク共通。白アイコンとのコントラストは背景の色に関わらず 4.5:1 以上 -->
+    <color name="pip_button_background">#CC15181C</color>
+    <color name="pip_button_icon">#FFFFFF</color>
+    <!-- ミニプレーヤーの簡易コントローラーの下地（黒の 60%）。ライト・ダーク共通 -->
+    <color name="mini_controls_scrim">#99000000</color>
+    <!-- 設定画面（ライト）。ダークは values-night/colors.xml
+         グレーの地に白いカードを置き、セクションの塊を面で見せる。文字色は下部バーと同じ役割の色 -->
+    <color name="settings_background">#F1F3F4</color>
+    <color name="settings_card">#FFFFFF</color>
+    <!-- 項目名・見出し: カード上 18.51:1、地の上 16.63:1 -->
+    <color name="settings_text">#0F1419</color>
+    <!-- 説明文: カード上 6.05:1、地の上 5.44:1（4.5:1 以上） -->
+    <color name="settings_text_secondary">#5F6368</color>
+    <color name="settings_divider">#E1E3E6</color>
+    <!-- スイッチ OFF の枠とつまみ。カード（白）に対して 3.68:1（部品の 3:1 以上） -->
+    <color name="settings_outline">#80868B</color>
+    <!-- スイッチ OFF の溝、ラジオ等の面 -->
+    <color name="settings_container">#E8EAED</color>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- X アイコン右上のプロファイル番号の丸。色は下部バーの選択色（ライト・ダークで反転） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="@color/bar_selected" />
+</shape>

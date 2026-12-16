@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 下部バーの1セグメント。選択状態は MainActivity.show() が isSelected で切り替える -->
+    <style name="BarSegment">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">@dimen/bar_height</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:gravity">center</item>
+        <item name="android:foreground">@drawable/bar_ripple</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <!-- アイコン 24dp を、選択中だけ色の付くピル（56x28dp）の中に置く -->
+    <style name="BarIcon">
+        <item name="android:layout_width">@dimen/bar_indicator_width</item>
+        <item name="android:layout_height">@dimen/bar_indicator_height</item>
+        <item name="android:paddingLeft">@dimen/bar_indicator_pad_h</item>
+        <item name="android:paddingRight">@dimen/bar_indicator_pad_h</item>
+        <item name="android:paddingTop">@dimen/bar_indicator_pad_v</item>
+        <item name="android:paddingBottom">@dimen/bar_indicator_pad_v</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:background">@drawable/bar_indicator</item>
+        <item name="android:tint">@color/bar_item</item>
+        <item name="android:importantForAccessibility">no</item>
+        <item name="android:duplicateParentState">true</item>
+    </style>
+
+    <style name="BarLabel">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">4dp</item>
+        <item name="android:textSize">@dimen/bar_label_size</item>
+        <item name="android:textColor">@color/bar_item</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:duplicateParentState">true</item>
+    </style>
+
+    <!-- 設定画面だけのテーマ（SETTINGS_UI.md）。M3 のスイッチ（MaterialSwitch）とラジオを使うため Material3 を親にする。
+         色は DESIGN_PASS2 の決定どおり無彩色。M3 の既定（紫系）が出ないよう、使われうる色の役割をすべて上書きする。
+         ライト・ダークの切り替えは values-night/colors.xml の色で行う -->
+    <style name="Theme.SocialLite.Settings" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/settings_text</item>
+        <item name="colorOnPrimary">@color/settings_card</item>
+        <item name="colorPrimaryContainer">@color/settings_container</item>
+        <item name="colorOnPrimaryContainer">@color/settings_text</item>
+        <item name="colorPrimaryInverse">@color/settings_card</item>
+        <item name="colorSecondary">@color/settings_text</item>
+        <item name="colorOnSecondary">@color/settings_card</item>
+        <item name="colorSecondaryContainer">@color/settings_container</item>
+        <item name="colorOnSecondaryContainer">@color/settings_text</item>
+        <item name="colorTertiary">@color/settings_text</item>
+        <item name="colorOnTertiary">@color/settings_card</item>
+        <item name="colorTertiaryContainer">@color/settings_container</item>
+        <item name="colorOnTertiaryContainer">@color/settings_text</item>
+        <item name="android:colorBackground">@color/settings_background</item>
+        <item name="colorOnBackground">@color/settings_text</item>
+        <item name="colorSurface">@color/settings_card</item>
+        <item name="colorOnSurface">@color/settings_text</item>
+        <item name="colorSurfaceVariant">@color/settings_container</item>
+        <item name="colorOnSurfaceVariant">@color/settings_text_secondary</item>
+        <item name="colorSurfaceBright">@color/settings_card</item>
+        <item name="colorSurfaceDim">@color/settings_background</item>
+        <item name="colorSurfaceContainerLowest">@color/settings_card</item>
+        <item name="colorSurfaceContainerLow">@color/settings_card</item>
+        <item name="colorSurfaceContainer">@color/settings_card</item>
+        <item name="colorSurfaceContainerHigh">@color/settings_card</item>
+        <item name="colorSurfaceContainerHighest">@color/settings_container</item>
+        <item name="colorSurfaceInverse">@color/settings_text</item>
+        <item name="colorOnSurfaceInverse">@color/settings_card</item>
+        <item name="colorOutline">@color/settings_outline</item>
+        <item name="colorOutlineVariant">@color/settings_divider</item>
+        <item name="colorControlActivated">@color/settings_text</item>
+        <item name="colorControlHighlight">@color/bar_ripple</item>
+        <item name="android:windowBackground">@color/settings_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <!-- 設定画面のセクション見出し（YouTube / X など）。項目名より大きく太くし、塊の始まりを示す -->
+    <style name="SettingsHeader">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">@dimen/settings_section_gap</item>
+        <item name="android:paddingStart">@dimen/settings_text_inset</item>
+        <item name="android:paddingEnd">@dimen/settings_text_inset</item>
+        <item name="android:paddingBottom">@dimen/settings_header_gap</item>
+        <item name="android:textSize">@dimen/settings_header_size</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/settings_text</item>
+        <item name="android:accessibilityHeading">true</item>
+    </style>
+
+    <!-- 見出しの下の小見出し（ルールごとの有効・無効） -->
+    <style name="SettingsSubheader" parent="SettingsHeader">
+        <item name="android:layout_marginTop">@dimen/settings_note_gap</item>
+        <item name="android:paddingTop">@dimen/settings_note_gap</item>
+        <item name="android:textSize">@dimen/settings_body_size</item>
+        <item name="android:textColor">@color/settings_text_secondary</item>
+    </style>
+
+    <!-- カードの外に置く説明文（セクションの説明・常時ON の一覧など） -->
+    <style name="SettingsNote">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingStart">@dimen/settings_text_inset</item>
+        <item name="android:paddingEnd">@dimen/settings_text_inset</item>
+        <item name="android:textSize">@dimen/settings_body_size</item>
+        <item name="android:textColor">@color/settings_text_secondary</item>
+        <item name="android:lineSpacingExtra">@dimen/settings_line_extra</item>
+    </style>
+    <style name="SettingsNote.Above">
+        <item name="android:paddingBottom">@dimen/settings_note_gap</item>
+    </style>
+    <style name="SettingsNote.Below">
+        <item name="android:paddingTop">@dimen/settings_note_gap</item>
+    </style>
+
+    <!-- セクションのカード。行は SettingsActivity がコードで入れ、行の間に 1dp の区切りを出す -->
+    <style name="SettingsCard">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:background">@drawable/settings_card</item>
+        <item name="android:divider">@drawable/settings_divider</item>
+        <item name="android:showDividers">middle</item>
+    </style>
+</resources>

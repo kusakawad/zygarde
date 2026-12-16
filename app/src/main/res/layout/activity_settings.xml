@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 設定画面（SETTINGS_UI.md）。M3 のリストの型: セクション見出し → 説明 → カード（行）→ 補足。
+     root の余白はシステムバーとノッチの分だけ SettingsActivity が入れる（ステータスバーに食い込ませない）。
+     項目・文言・並び順は変更前と同じ -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/settingsRoot"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@color/settings_background">
+<ScrollView
+    android:id="@+id/settingsScroll"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:orientation="vertical"
+        android:paddingStart="@dimen/settings_page_margin" android:paddingEnd="@dimen/settings_page_margin"
+        android:paddingBottom="@dimen/settings_section_gap"
+        android:layout_width="match_parent" android:layout_height="wrap_content">
+
+        <!-- 先頭の見出しだけ上の余白を小さくする（上はステータスバー分の余白がすでにある） -->
+        <TextView style="@style/SettingsHeader" android:text="X のプロファイル"
+            android:layout_marginTop="@dimen/settings_page_margin" />
+        <TextView android:id="@+id/profileNote" style="@style/SettingsNote.Above"
+            android:text="X のログインをプロファイルごとに分けます。X は1つのプロファイルで最大5アカウントまで切り替えられるので、3つのプロファイルで最大15アカウントです。\nYouTube はプロファイルを切り替えても変わらず、いつも同じ Google アカウントのログインで開きます。\n切り替えても、ほかのプロファイルのログイン状態は消えません。下部バーの X を長押ししても切り替えられます。" />
+        <LinearLayout android:id="@+id/profileList" style="@style/SettingsCard" />
+        <TextView style="@style/SettingsNote.Below"
+            android:text="ログイン画面では、Google パスワードマネージャーなどの自動入力を使えます。候補が出ない時は、端末の設定で自動入力サービスがオンになっているか確認してください。このアプリはパスワードを保存しません。" />
+
+        <TextView style="@style/SettingsHeader" android:text="YouTube" />
+        <LinearLayout android:id="@+id/ytToggles" style="@style/SettingsCard" />
+        <TextView style="@style/SettingsNote.Below"
+            android:text="常時ON（トグルなし）\n・Shorts タブと棚を隠す（YT-1・YT-2）\n・検索結果とチャンネル内の Shorts を隠す（YT-3）\n・アプリ内から Shorts へは移動しない（YT-4）\n・外部リンクから開いた Shorts は、その1本だけ再生できる（YT-5）\n・Shorts のループ再生と次の Shorts への移動はしない（YT-6）" />
+
+        <TextView style="@style/SettingsHeader" android:text="X" />
+        <LinearLayout android:id="@+id/xToggles" style="@style/SettingsCard" />
+        <TextView style="@style/SettingsNote.Below"
+            android:text="常時ON（トグルなし）\n・For You タブを隠し、フォロー中を表示する（X-1）\n・メディアビューアで別の投稿へ移らない（X-4）" />
+
+        <TextView style="@style/SettingsHeader" android:text="デバッグ" />
+        <TextView style="@style/SettingsNote.Above"
+            android:text="画面が崩れたときに、ルールを止めて素の表示で使うための欄です。" />
+        <!-- 「すべてのルールを無効にする」の行。SettingsActivity が他の行と同じ型で入れる -->
+        <LinearLayout android:id="@+id/debugAllOff" style="@style/SettingsCard" />
+        <TextView style="@style/SettingsSubheader" android:text="ルールごとの有効・無効" />
+        <LinearLayout android:id="@+id/debugRules" style="@style/SettingsCard" />
+    </LinearLayout>
+</ScrollView>
+</FrameLayout>
