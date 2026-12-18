@@ -29,10 +29,11 @@
     <dimen name="mini_control_touch">48dp</dimen>
     <dimen name="mini_control_icon_pad">16dp</dimen>
     <dimen name="mini_play_icon_pad">12dp</dimen>
-    <!-- X アイコン右上のプロファイル番号（ACCOUNTS.md 2）。アイコン（ピルの中央 24dp）の右上の角に重ねる -->
-    <dimen name="profile_badge_size">14dp</dimen>
-    <dimen name="profile_badge_margin_end">9dp</dimen>
-    <dimen name="profile_badge_text">9sp</dimen>
+    <!-- X アイコン右上のプロファイル番号（ACCOUNTS.md 2）。M3 の large badge（16dp、11sp）に合わせる。
+         丸の中心をアイコン（ピルの中央 24dp）の右端に置く（56 - 40 - 16/2 = 8dp） -->
+    <dimen name="profile_badge_size">16dp</dimen>
+    <dimen name="profile_badge_margin_end">8dp</dimen>
+    <dimen name="profile_badge_text">11sp</dimen>
     <!-- 設定画面（SETTINGS_UI.md）。M3 のリスト: 1行の項目 56dp、2行の項目 72dp、左 16dp・右 24dp -->
     <dimen name="settings_page_margin">16dp</dimen>
     <dimen name="settings_card_radius">16dp</dimen>

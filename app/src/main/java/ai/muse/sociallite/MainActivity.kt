@@ -195,7 +195,109 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
+    // 各サービスで元ページ＋子2枚。転送判定中だけ別に1枚まで。
+    private data class ParentTab(val web: WebView, val url: String?, val index: Int)
+    private val parents = Service.values().associateWith { mutableListOf<ParentTab>() }
+    private val pending = mutableMapOf<Service, WebView>()
+
+    private fun top(service: Service): WebView = if (service == Service.X) webX else webYT
+
+    private fun dispose(web: WebView) {
+        onLoginPage.remove(web)
+        viewerScripts.remove(web)
+        web.webChromeClient = null
+        web.webViewClient = WebViewClient()
+        web.stopLoading()
+        webArea.removeView(web)
+        web.destroy()
+    }
+
+    private fun clearTabs(service: Service) {
+        pending.remove(service)?.let(::dispose)
+        dispose(top(service))
+        parents.getValue(service).apply {
+            asReversed().forEach { dispose(it.web) }
+            clear()
+        }
+    }
+
+    private fun newTab(service: Service): WebView? {
+        if (pending.containsKey(service) || isFullscreen || isInPipMode() ||
+            current != (if (service == Service.X) "x" else "yt")) return null
+        val child = if (service == Service.X) WebView(this) else YouTubeWebView()
+        if (service == Service.X && !Profiles.apply(child, activeProfile)) {
+            child.destroy()
+            return null
+        }
+        pending[service] = child
+        child.visibility = View.INVISIBLE
+        setupWeb(child, service)
+        webArea.addView(child, 0, FrameLayout.LayoutParams(-1, -1))
+        // 空の window.open や応答のない遷移で次のリンクを塞がない。
+        child.postDelayed({ discardPending(service, child) }, 30000)
+        return child
+    }
+
+    private fun discardPending(service: Service, child: WebView) {
+        if (pending[service] === child) {
+            pending.remove(service)
+            dispose(child)
+        }
+    }
+
+    private fun selectTab(service: Service, tab: ParentTab) {
+        val old = top(service)
+        val visible = old.visibility
+        old.visibility = View.GONE
+        if (service == Service.X) {
+            webX = tab.web
+            lastUrlX = tab.url
+            lastIndexX = tab.index
+        } else {
+            webYT.releaseDeferredVisibility()
+            webYT = tab.web as YouTubeWebView
+            ytPlaying = false
+            ytInMiniplayer = false
+            ytVideoW = 0
+            ytVideoH = 0
+            volumeControlStream = AudioManager.USE_DEFAULT_STREAM_TYPE
+            updatePipUi()
+        }
+        tab.web.visibility = visible
+        if (visible == View.VISIBLE) tab.web.requestFocus()
+        if (service == Service.YOUTUBE) {
+            webYT.evaluateJavascript("window.__SLITE_REFRESH_PLAYBACK__?.()", null)
+        }
+    }
+
+    private fun commitTab(service: Service, web: WebView, url: String) {
+        if (pending[service] !== web || url == "about:blank") return
+        if ((isFullscreen && fullscreenService == service) ||
+            (service == Service.YOUTUBE && (miniActive || pipViewActive || isInPipMode()))) {
+            web.post { discardPending(service, web) }
+            return
+        }
+        pending.remove(service)
+        val old = top(service)
+        old.evaluateJavascript(JS_PAUSE, null)
+        val stack = parents.getValue(service)
+        if (stack.size >= 2) dispose(stack.removeAt(1).web) // 最初のページを残す
+        stack.add(ParentTab(old, lastUrlX, lastIndexX))
+        selectTab(service, ParentTab(web, url, web.copyBackForwardList().currentIndex))
+    }
+
+    private fun closeTab(service: Service): Boolean {
+        pending.remove(service)?.let { dispose(it); return true }
+        val previous = parents.getValue(service).removeLastOrNull() ?: return false
+        val old = top(service)
+        if (fileChooserService == service) deliverFiles(null)
+        if (service == Service.YOUTUBE && miniActive) closeMini(pause = true)
+        selectTab(service, previous)
+        if (service == Service.YOUTUBE && current == "yt") repairWatch()
+        dispose(old)
+        return true
+    }
+
     private var lastOrientation = Configuration.ORIENTATION_UNDEFINED
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -222,6 +324,7 @@ class MainActivity : AppCompatActivity() {
         web.evaluateJavascript(JS_ROTATE_FULLSCREEN, null)
     }
 
+    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         lastOrientation = resources.configuration.orientation
@@ -250,7 +353,20 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnSettings).setOnClickListener {
             // 設定画面へ行くのは「アプリを離れる」ではないので onUserLeaveHint を呼ばせない（YT-5）
             openingSettings = true
-            startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION))
+            var launched = false
+            fun openSettings(result: String) {
+                if (launched || isFinishing || isDestroyed) return
+                launched = true
+                startActivity(Intent(this, SettingsActivity::class.java)
+                    .putExtra("yt13Result", result).addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION))
+            }
+            if (!Prefs.ruleActive(this, "YT-13")) openSettings("OFF")
+            else {
+                webYT.postDelayed({ openSettings("取得タイムアウト") }, 400)
+                webYT.evaluateJavascript("window.__SLITE_YT13_RESULT__", { value ->
+                    openSettings(value?.takeIf { it.startsWith('"') }?.trim('"')?.take(180) ?: "未取得")
+                })
+            }
         }
         setupPip()
         setupMini()
@@ -263,6 +379,7 @@ class MainActivity : AppCompatActivity() {
                     return
                 }
                 val web = if (current == "yt") webYT else webX
+                if (closeTab(if (current == "yt") Service.YOUTUBE else Service.X)) return
                 if (web.canGoBack()) {
                     web.goBack()
                 } else {
@@ -329,6 +446,7 @@ class MainActivity : AppCompatActivity() {
      * Shorts 以外なら前の許可は消す（別の通常動画へ移ったら失効する、SPEC YT-5）。
      */
     private fun openYouTubeLink(link: Uri) {
+        pending.remove(Service.YOUTUBE)?.let(::dispose)
         val url = normalizeYouTube(link)
         allowedShortsId = if (Prefs.ruleActive(this, "YT-5")) shortsId(url) else null
         if (isFullscreen) exitFullscreen()
@@ -338,6 +456,7 @@ class MainActivity : AppCompatActivity() {
 
     /** X のリンクを X タブで開く。 */
     private fun openXLink(link: Uri) {
+        pending.remove(Service.X)?.let(::dispose)
         if (isFullscreen) exitFullscreen()
         show("x")
         webX.loadUrl(link.buildUpon().scheme("https").build().toString())
@@ -362,16 +481,29 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private var resumedOnce = false
+
     override fun onResume() {
         super.onResume()
         openingSettings = false
+        if (resumedOnce && current == "yt" && !isInPipMode()) repairWatch()
+        resumedOnce = true
         // PiP に入らずに戻ってきた時（自動 PiP が始まらなかった等）は、PiP 用の表示を外す
         if (!isInPipMode()) removePipView()
-        // 設定画面でプロファイルを切り替えた時は、WebView をそのプロファイルで作り直す（読み込みもここで行う）
+        // 設定画面でプロファイルを切り替えた時は、X の WebView をそのプロファイルで作り直す（X の読み込みもここで行う）
         val p = if (Profiles.supported()) Prefs.profile(this) else 0
         if (p != activeProfile) {
-            loadedVersion = Prefs.version(this)
+            val v = Prefs.version(this)
+            val settingsChanged = v != loadedVersion
+            loadedVersion = v
             switchProfile(p)
+            // YouTube は作り直さないので、同じ設定画面でルールやトグルも変えていたら YouTube だけ読み直して反映する
+            if (settingsChanged) {
+                if (miniActive) closeMini(pause = false)
+                pending.remove(Service.YOUTUBE)?.let(::dispose)
+                for (tab in parents.getValue(Service.YOUTUBE)) tab.web.reload()
+                webYT.reload()
+            }
             return
         }
         // 設定が変わったときだけ再適用する。タブ切替や復帰では再読み込みしない（§5）
@@ -380,6 +512,13 @@ class MainActivity : AppCompatActivity() {
             loadedVersion = v
             // 読み込み直すと再生は止まるので、ミニプレーヤーは閉じる
             if (miniActive) closeMini(pause = false)
+            for (service in Service.values()) {
+                pending.remove(service)?.let(::dispose)
+                for (tab in parents.getValue(service)) {
+                    if (service == Service.X) installViewerGuard(tab.web)
+                    tab.web.reload()
+                }
+            }
             webYT.reload()
             installViewerGuard(webX)
             webX.reload()
@@ -417,6 +556,8 @@ class MainActivity : AppCompatActivity() {
             try { unregisterReceiver(pipReceiver) } catch (_: Throwable) {}
             pipReceiverRegistered = false
         }
+        if (::webX.isInitialized) clearTabs(Service.X)
+        if (::webYT.isInitialized) clearTabs(Service.YOUTUBE)
         super.onDestroy()
     }
 
@@ -451,7 +592,14 @@ class MainActivity : AppCompatActivity() {
             // 全画面のまま小窓に入った時は、ステータスバー等を隠し直す
             if (isFullscreen) setSystemBarsHidden(true)
         }
+        repairWatch()
         updatePipUi()
+    }
+
+    // PiP から X 上のミニプレイヤーへ戻る場合だけ、修復後に必要な印を付け直す。
+    private fun repairWatch() {
+        // JS_WATCH_REPAIR は /watch・/live だけで動くので、ほかのページの印は先に JS_VIDEO_RESET で消す。
+        webYT.evaluateJavascript(JS_VIDEO_RESET + JS_WATCH_REPAIR + if (miniActive) JS_MINI_ON else "", null)
     }
 
     private fun expireShortsAllowance() {
@@ -460,12 +608,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun show(which: String) {
+        val returning = which == "yt" && current != "yt"
         current = which
         // YouTube で通常動画を再生中に X へ切り替えたら、YouTube の WebView を隠さず右下の小窓にする（MINIPLAYER.md 1）。
         // YouTube に戻ったら通常の表示に戻す
         val mini = which == "x" && (miniActive || miniEligible())
         if (mini) enterMini() else exitMini()
         webYT.visibility = if (which == "yt" || mini) View.VISIBLE else View.GONE
+        if (returning) repairWatch()
         webX.visibility = if (which == "x") View.VISIBLE else View.GONE
         // 下部バーの選択表示（色・上端のアクセントラインは isSelected から、太字はここで切り替える）
         markSelected(R.id.btnYT, R.id.lblYT, which == "yt")
@@ -550,17 +700,7 @@ class MainActivity : AppCompatActivity() {
         if (fileChooserService == Service.X) deliverFiles(null)
         Profiles.flushCookies(activeProfile)
 
-        val old = webX
-        onLoginPage.remove(old)
-        try {
-            old.stopLoading()
-            webArea.removeView(old)
-            old.destroy()
-        } catch (_: Throwable) {}
-        // 前のプロファイルの X のページに結びついた状態は持ち越さない
-        viewerScript = null
-        lastUrlX = null
-        lastIndexX = -1
+        clearTabs(Service.X)
 
         activeProfile = index
         createXWebView()
@@ -653,8 +793,7 @@ class MainActivity : AppCompatActivity() {
         // Autofill（ACCOUNTS.md 3）: ログイン欄に Autofill サービスの候補が出るよう、WebView を自動入力の対象にする
         web.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES
         web.settings.javaScriptEnabled = true
-        // target="_blank" とタップによる window.open も同じメインフレームの遷移として判定する。
-        web.settings.setSupportMultipleWindows(false)
+        web.settings.setSupportMultipleWindows(true)
         web.settings.domStorageEnabled = true
         web.settings.mediaPlaybackRequiresUserGesture = false
         val rules = assets.open(service.script).bufferedReader().use { it.readText() }
@@ -670,13 +809,20 @@ class MainActivity : AppCompatActivity() {
             // ページ全体の読み込みを伴う遷移
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
                 if (!req.isForMainFrame) return false
+                val opening = pending[service] === view
+                if (!opening && view !== top(service)) return true
+                fun handled(): Boolean {
+                    // コールバック内では対象から外すだけにして、破棄は次の UI 処理で行う。
+                    if (opening && pending.remove(service) === view) view.post { dispose(view) }
+                    return true
+                }
                 // X のタブで押した YouTube のリンク（t.co の転送先を含む）は、外部に出さず YouTube タブで開く。
                 // Shorts なら YT-5 を発動する（TESTFIX.md 修正2）
                 if (service == Service.X) {
                     val yt = try { youTubeLinkFrom(req.url) } catch (_: Throwable) { null }
                     if (yt != null) {
                         openYouTubeLink(yt)
-                        return true
+                        return handled()
                     }
                 } else if (req.url.scheme.equals("intent", true) || req.url.scheme.equals("vnd.youtube", true)) {
                     // YouTube のページの「アプリで開く」等。YouTube アプリへ出さず、このタブで開く。
@@ -689,9 +835,23 @@ class MainActivity : AppCompatActivity() {
                 }
                 if (isExternalLink(req.url)) {
                     openExternalLink(req.url)
-                    return true // 起動できない場合も WebView の履歴に追加しない
+                    return handled() // 起動できない場合も WebView の履歴に追加しない
                 }
-                return blockNavigation(service, view, req.url, isSpa = false)
+                if (blockNavigation(service, view, req.url, isSpa = false)) return handled()
+                // 通常のタップによるページ移動も対象。認証・リダイレクト・同一文書はそのまま。
+                val dest = req.url
+                val source = view.url?.let(Uri::parse)
+                if (!opening && req.hasGesture() && !req.isRedirect && req.method == "GET" &&
+                    dest.scheme in listOf("http", "https") && source != null &&
+                    source.buildUpon().fragment(null).build() != dest.buildUpon().fragment(null).build() &&
+                    !isLoginPage(source) && !isLoginPage(dest) &&
+                    (isXHost(source.host) || isYouTubeHost(source.host)) &&
+                    (isXHost(dest.host) || isYouTubeHost(dest.host) || dest.host == "t.co")) {
+                    val child = newTab(service) ?: return true
+                    child.loadUrl(dest.toString())
+                    return true
+                }
+                return false
             }
 
             // 履歴から復元した DOM の印は現在の小窓状態と一致するとは限らない。
@@ -714,6 +874,13 @@ class MainActivity : AppCompatActivity() {
             override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
                 super.doUpdateVisitedHistory(view, url, isReload)
                 syncVideoView(view)
+                if (pending[service] === view && url != "about:blank" &&
+                    blockNavigation(service, view, Uri.parse(url), isSpa = false)) {
+                    pending.remove(service)
+                    view.post { dispose(view) }
+                    return
+                }
+                if (view !== top(service)) return
                 trackLoginForAutofill(view, Uri.parse(url))
                 val blocked = blockNavigation(service, view, Uri.parse(url), isSpa = true)
                 // 止めた遷移は「直前の URL」にしない（戻った先を再び止めてしまうため）
@@ -726,12 +893,14 @@ class MainActivity : AppCompatActivity() {
 
             override fun onPageCommitVisible(view: WebView, url: String) {
                 super.onPageCommitVisible(view, url)
+                commitTab(service, view, url)
                 syncVideoView(view)
                 injectRules(view, inject + pipTracker)
             }
 
             override fun onPageFinished(view: WebView, url: String) {
                 super.onPageFinished(view, url)
+                commitTab(service, view, url)
                 injectRules(view, inject + pipTracker) // スクリプト側で二重適用を防いでいる
                 syncVideoView(view)
             }
@@ -740,22 +909,47 @@ class MainActivity : AppCompatActivity() {
         // HTML5 全画面（動画の全画面ボタン・requestFullscreen）と、ファイル選択（<input type="file">）。
         // YouTube・X の両方で使う。WebChromeClient は1つの WebView に1つだけなので、両方をこの1つに入れる
         web.webChromeClient = object : WebChromeClient() {
+            override fun onCreateWindow(
+                view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: android.os.Message
+            ): Boolean {
+                if (!isUserGesture || view !== top(service)) return false
+                val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
+                val child = newTab(service) ?: return false
+                transport.webView = child
+                resultMsg.sendToTarget()
+                return true
+            }
+
+            override fun onCloseWindow(window: WebView) {
+                window.post {
+                    if (pending[service] === window) discardPending(service, window)
+                    else if (top(service) === window && parents.getValue(service).isNotEmpty()) {
+                        if (fullscreenService == service && isFullscreen) exitFullscreen()
+                        pending[service]?.let { discardPending(service, it) }
+                        closeTab(service)
+                    }
+                }
+            }
+
             override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+                if (web !== top(service)) {
+                    callback.onCustomViewHidden()
+                    return
+                }
                 // 全画面中に来た別の要求は enterFullscreen が断るので、今の全画面の出どころは書き換えない
                 if (!isFullscreen) fullscreenService = service
                 enterFullscreen(view, callback)
             }
 
             override fun onHideCustomView() {
-                // ページ側（動画の全画面解除ボタンなど）から抜けた時
-                exitFullscreen()
+                if (web === top(service) && fullscreenService == service) exitFullscreen()
             }
 
             override fun onShowFileChooser(
                 webView: WebView,
                 filePathCallback: ValueCallback<Array<Uri>>,
                 fileChooserParams: FileChooserParams,
-            ): Boolean = showFileChooser(service, filePathCallback, fileChooserParams)
+            ): Boolean = web === top(service) && showFileChooser(service, filePathCallback, fileChooserParams)
         }
     }
 
@@ -937,16 +1131,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private val viewerGuard by lazy { assets.open("rules/x4.js").bufferedReader().use { it.readText() } }
-    private var viewerScript: androidx.webkit.ScriptHandler? = null
+    private val viewerScripts = mutableMapOf<WebView, androidx.webkit.ScriptHandler>()
 
     // X が履歴 API や capture リスナーを登録する前に実行する。
     private fun installViewerGuard(web: WebView) {
         try {
-            viewerScript?.remove()
-            viewerScript = null
+            viewerScripts.remove(web)?.remove()
             if (Prefs.ruleActive(this, "X-4") &&
                 androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT)) {
-                viewerScript = androidx.webkit.WebViewCompat.addDocumentStartJavaScript(
+                viewerScripts[web] = androidx.webkit.WebViewCompat.addDocumentStartJavaScript(
                     web, viewerGuard, setOf("https://x.com", "https://*.x.com", "https://twitter.com", "https://*.twitter.com")
                 )
             }
@@ -1566,6 +1759,7 @@ class MainActivity : AppCompatActivity() {
                 val restore = if (service == Service.X && lastIndexX >= 0 &&
                     view.copyBackForwardList().currentIndex == lastIndexX) lastUrlX else null
                 view.post {
+                    if (view !== top(service)) return@post
                     if (restore != null) {
                         if (view === webX && view.url == url.toString()) view.loadUrl(restore)
                     } else cancelSpaNavigation(view, service)
@@ -1710,6 +1904,7 @@ class MainActivity : AppCompatActivity() {
     ['play', 'playing', 'pause', 'ended', 'emptied', 'loadedmetadata', 'resize'].forEach(function (t) {
       document.addEventListener(t, function () { setTimeout(report, 0); }, true);
     });
+    window.__SLITE_REFRESH_PLAYBACK__ = function () { last = ''; report(); };
     report();
   } catch (e) {}
 })();
@@ -1816,6 +2011,34 @@ class MainActivity : AppCompatActivity() {
 
         /** ミニプレーヤー中だけ、小窓に動画だけを出す。解除は JS_MINI_OFF。PiP 用の表示とは互いに外し合わない。 */
         private val JS_MINI_ON = videoViewJs("mini", true)
+        private const val JS_WATCH_REPAIR = """
+(function () {
+  if (location.pathname !== '/watch' && !location.pathname.startsWith('/live/')) return;
+  var root = document.documentElement;
+  document.querySelectorAll('#slite-video-style').forEach(function (s) { s.remove(); });
+  ['mini','pip','v','a','watch-player'].forEach(function (key) {
+    var attr = 'data-slite-' + key;
+    document.querySelectorAll('[' + attr + ']').forEach(function (el) { el.removeAttribute(attr); });
+  });
+  // 動画専用 CSS は style 要素。YouTube 自身の sticky-player 等は保持する。
+  document.querySelectorAll('[style*="--slite-title-margin"]').forEach(function (el) {
+    el.style.removeProperty('--slite-title-margin');
+  });
+  document.querySelectorAll('.slite-mini,.slite-pip,.slite-v,.slite-a').forEach(function (el) {
+    el.classList.remove('slite-mini','slite-pip','slite-v','slite-a');
+  });
+  // 同一フレーム内で固定枠を一度解除し、元の配置で再計測する。
+  if (!document.fullscreenElement) {
+    var sheet = document.createElement('style');
+    sheet.textContent = 'body > .player-container.sticky-player {position:absolute!important}';
+    (document.head || root).appendChild(sheet);
+    try { void root.offsetHeight; } finally { sheet.remove(); }
+  }
+  void root.offsetHeight;
+  window.dispatchEvent(new Event('resize'));
+  window.dispatchEvent(new Event('slite-video-exit'));
+})();
+"""
         private val JS_VIDEO_RESET = videoViewJs("all", false)
         /** ピンチで広げられる最大の幅（WebView 領域の幅に対する割合、MINI_GESTURE.md 2）。 */
         private const val MINI_MAX_RATIO = 0.92f

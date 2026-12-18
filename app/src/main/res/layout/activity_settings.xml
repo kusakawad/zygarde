@@ -14,9 +14,16 @@
         android:paddingBottom="@dimen/settings_section_gap"
         android:layout_width="match_parent" android:layout_height="wrap_content">
 
-        <!-- 先頭の見出しだけ上の余白を小さくする（上はステータスバー分の余白がすでにある） -->
-        <TextView style="@style/SettingsHeader" android:text="X のプロファイル"
-            android:layout_marginTop="@dimen/settings_page_margin" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/reopenApp"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/settings_page_margin"
+            android:minHeight="64dp" android:textSize="18sp"
+            android:text="アプリを開き直す" />
+        <TextView style="@style/SettingsNote.Below"
+            android:text="表示が固まった時に押すと、アプリを開き直して状態をリセットします。ログインや設定はそのまま、ホームに戻ります。" />
+
+        <TextView style="@style/SettingsHeader" android:text="X のプロファイル" />
         <TextView android:id="@+id/profileNote" style="@style/SettingsNote.Above"
             android:text="X のログインをプロファイルごとに分けます。X は1つのプロファイルで最大5アカウントまで切り替えられるので、3つのプロファイルで最大15アカウントです。\nYouTube はプロファイルを切り替えても変わらず、いつも同じ Google アカウントのログインで開きます。\n切り替えても、ほかのプロファイルのログイン状態は消えません。下部バーの X を長押ししても切り替えられます。" />
         <LinearLayout android:id="@+id/profileList" style="@style/SettingsCard" />

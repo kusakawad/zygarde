@@ -141,7 +141,10 @@
       'html[data-slite-watch] :is(ytm-mobile-topbar-renderer, .mobile-topbar-header-background, ' +
       'ytd-app #masthead-container, ytd-masthead, [data-slite-topbar]) { display:none !important; }\n' +
       'html[data-slite-watch]:not([data-slite-mini],[data-slite-pip],:has(:fullscreen)) ' +
-      '[data-slite-watch-player] { top:0 !important; }',
+      '[data-slite-watch-player] { top:0 !important; }\n' +
+      // 2026-12-18 実機特定: 小窓往復後 YouTube 自身の slot-open が外れず translateY(-48px) が残り、
+      // タイトルが動画へめり込む。視聴ページではそのずらしを打ち消す（CDPで正常化を実機確認済み）
+      'html[data-slite-watch] .related-chips-slot-wrapper.slot-open { transform:none !important; }',
       function () {
         var watch = path() === '/watch';
         document.documentElement.toggleAttribute('data-slite-watch', watch);
@@ -211,7 +214,7 @@
     function watchTitle() {
       var scope = document.querySelector(metadata) || document.querySelector(watchRoot) || document.querySelector('ytm-app');
       if (!scope) return null;
-      var title = scope.querySelector('.slim-video-information-title, .slim-video-metadata-title, h1') ||
+      var title = scope.querySelector('h2.ytVideoMetadataViewModelTitle, .slim-video-information-title, .slim-video-metadata-title, h1') ||
         scope.querySelector(titleBlock);
       return title && !title.closest(boundary) ? title : null;
     }
@@ -242,7 +245,8 @@
       var title = watchTitle();
       if (title !== adjusted) clearOffset();
       if (!title || scrollY > 1 || !title.offsetHeight) return;
-      var video = document.querySelector('#movie_player video, #player video, ytm-player video') ||
+      var video = document.querySelector('body > .player-container.sticky-player') ||
+        document.querySelector('#movie_player video, #player video, ytm-player video') ||
         document.querySelector('video');
       observeVideo(video);
       if (!video) return;
@@ -271,6 +275,7 @@
       window.addEventListener('slite-video-exit', function () {
         var url = location.href, token = ++transition;
         if (path() !== '/watch') return;
+        clearOffset();
         restoredUrl = url;
         schedule();
         var refreshed = false;
@@ -280,6 +285,7 @@
           if (!refreshed) {
             refreshed = true;
             if (wasAtTop && scrollY > 0) window.scrollTo({top: 0, behavior: 'instant'});
+            wasAtTop = false;
             window.dispatchEvent(new Event('resize'));
           }
           alignWatchPlayer(true);
@@ -296,54 +302,53 @@
       domRules.push({id:'YT-12', fn:alignTitle});
     }
 
-    // ---------- YT-13: タイトルの枝を残し、後続の情報欄を外側からまとめて隠す ----------
+    // YT-13: タイトルと操作列は兄弟。コメント予告は別の lazy-list にある。
     rule('YT-13', '[data-slite-watch-info] { display:none !important; }', function () {
-      var targets = new Set();
-      var preview = '[section-identifier="comments-entry-point"], ytm-comments-entry-point-header-renderer, ' +
-        'comments-entry-point-header-view-model, ytm-comments-entry-point-renderer, ytm-comments-entry-point-teaser-renderer, ' +
-        '[aria-label^="コメント"], [aria-label^="Comments" i], ' +
-        '[aria-controls="engagement-panel-comments-section"], [class*="comments-entry-point"]';
-      var info = preview + ', ytm-slim-owner-renderer, ytm-slim-video-action-bar-renderer, ' +
-        'ytm-subscribe-button-renderer, subscribe-button-view-model, [aria-label*="登録"], ' +
-        '[aria-label*="subscribe" i], [aria-label*="共有"], [aria-label*="share" i], a[href^="/@"], a[href^="/channel/"]';
-      function contains(el, selector) { return el.matches(selector) || el.querySelector(selector); }
-      function collect(el, inside) {
-        if (el.matches(boundary + ', ytm-video-renderer, ytd-video-renderer, ytm-channel-renderer') || el.matches('script, style, template')) return;
-        if (el.matches('#comments')) return;
-        if (el.matches('a[href^="/watch"]')) return;
-        if (el.querySelector(boundary + ', #comments, a[href^="/watch"]')) {
-          Array.from(el.children).forEach(function (child) { collect(child, inside); });
-        } else if (inside || contains(el, info)) targets.add(el);
-      }
-      if (path() === '/watch' || path().indexOf('/live/') === 0) {
-        var title = watchTitle();
-        var meta = title && title.closest(metadata);
-        var root = title && title.closest(watchRoot + ', ytm-app');
-        if (title) {
-          for (var branch = title; branch && branch !== root && branch !== document.body; branch = branch.parentElement) {
-            var inside = meta && branch !== meta && meta.contains(branch) &&
-              !branch.parentElement.closest('ytm-slim-video-information-renderer, .slim-video-information, #title');
-            if (!meta && !root) break;
-            for (var next = branch.nextElementSibling; next; next = next.nextElementSibling) {
-              if (!inside && contains(next, boundary) && !contains(next, info)) break;
-              collect(next, inside);
-            }
-            if (!root && branch === meta) break;
+      var targets = new Set(), hits = new Set();
+      var watch = path() === '/watch' || path().indexOf('/live/') === 0;
+      var protectedArea = boundary + ', #comments, .player-container, ytm-video-renderer, ytm-channel-renderer';
+      function mark(selector, label) {
+        each(selector, function (el) {
+          for (var parent = el.parentElement; parent; parent = parent.parentElement) {
+            if (targets.has(parent)) return;
           }
-        }
-        // 別セクションにあるプレビューも本文の外だけ対象にする。
-        each('ytm-comments-entry-point-header-renderer, comments-entry-point-header-view-model, ' +
-             '[section-identifier="comments-entry-point"], ytm-slim-owner-renderer, ytm-slim-video-action-bar-renderer', function (el) {
-          if (!el.closest(boundary) && !el.contains(title) && !el.querySelector(boundary)) targets.add(el);
+          if (el.closest(protectedArea) || el.querySelector(protectedArea + ', h1, .ytVideoMetadataViewModelTitle, yt-video-metadata-view-model')) return;
+          // 2026-12-18 実機: カルーセルにはコメント予告と概要文(yt-text-carousel-item)が同居するため、
+          // 「全項目がコメント予告」条件では器が残った。YT-13 は情報エリアごと消す仕様なので器を対象にする
+          targets.add(el);
+          hits.add(label);
         });
       }
-      // SPA 遷移やコメント本体の遅延読み込みで対象外になった親を戻す。
+      if (watch) {
+        mark('yt-compactify-video-action-bar-view-model', '外枠 チャンネル・登録・操作');
+        mark('ytm-item-section-renderer.single-column-watch-next-modern-panels',
+          '外枠 コメント・概要パネル');
+        mark('yt-video-metadata-carousel-view-model',
+          '外枠 コメント予告');
+        // タイトル下の @チャンネル・視聴回数行: タイトルと同じ器の兄弟だけを消す（タイトルは残す）
+        each('yt-video-metadata-view-model .ytVideoMetadataViewModelContent > *', function (el) {
+          if (el.matches('.ytVideoMetadataViewModelTitle') ||
+              el.querySelector('.ytVideoMetadataViewModelTitle, h1, h2')) return;
+          if (el.closest(protectedArea) || el.querySelector(protectedArea)) return;
+          targets.add(el);
+          hits.add('個別 チャンネル・視聴回数行');
+        });
+        // タイトルの検出に依存せず、外枠のない部分を個別に拾う。
+        mark('yt-compact-channel-bar-view-model, yt-channel-bar-header-view-model, ytm-slim-owner-renderer, .ytCompactifyVideoActionBarViewModelChannelBarContainer', '個別 チャンネル');
+        mark('yt-subscribe-button-view-model, ytm-subscribe-button-renderer, subscribe-button-view-model', '個別 登録');
+        mark('.ytCompactifyVideoActionBarViewModelActionButtons, .ytCompactifyVideoActionBarViewModelActionButton, ytm-slim-video-action-bar-renderer', '個別 操作');
+        mark('yt-comment-teaser-carousel-item-view-model, comments-entry-point-teaser-view-model, ' +
+          'ytm-comments-entry-point-header-renderer, comments-entry-point-header-view-model, ' +
+          'ytm-comments-entry-point-renderer, ytm-comments-entry-point-teaser-renderer, [section-identifier="comments-entry-point"]', '個別 コメント予告');
+      }
       each('[data-slite-watch-info]', function (el) {
         if (!targets.has(el)) el.removeAttribute('data-slite-watch-info');
       });
       targets.forEach(function (el) {
         if (!el.hasAttribute('data-slite-watch-info')) el.setAttribute('data-slite-watch-info', '');
       });
+      window.__SLITE_YT13_RESULT__ = !watch ? '視聴ページ外' :
+        (targets.size ? Array.from(hits).join(' / ') : '該当なし（0件）');
     });
     if (on('YT-12') || on('YT-13')) {
       window.addEventListener('popstate', schedule);

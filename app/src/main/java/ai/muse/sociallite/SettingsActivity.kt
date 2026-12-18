@@ -1,5 +1,7 @@
 package ai.muse.sociallite
 
+import android.content.ComponentName
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import android.text.InputFilter
@@ -37,6 +39,10 @@ class SettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
         setupSystemBars()
+        findViewById<MaterialButton>(R.id.reopenApp).setOnClickListener {
+            // singleTask の MainActivity を再利用せず、起動時の外部リンクも引き継がない。
+            startActivity(Intent.makeRestartActivityTask(ComponentName(this, MainActivity::class.java)))
+        }
         listOf(R.id.profileList, R.id.ytToggles, R.id.xToggles, R.id.debugAllOff, R.id.debugRules).forEach {
             // カードの角丸で、行の押した時の表示（リップル）も切り抜く
             findViewById<View>(it).clipToOutline = true
@@ -57,7 +63,8 @@ class SettingsActivity : AppCompatActivity() {
         // スイッチ ON = ルール有効。OFF にするとそのルールだけ止まる
         val dbgBox = findViewById<LinearLayout>(R.id.debugRules)
         Prefs.RULE_NAMES.forEach { (id, name) ->
-            addSwitch(dbgBox, "$id $name", !Prefs.ruleDisabled(this, id)) { Prefs.setRuleDisabled(this, id, !it) }
+            val result = if (id == "YT-13") "\n設定を開いた時点　" + (intent.getStringExtra("yt13Result") ?: "未取得") else ""
+            addSwitch(dbgBox, "$id $name$result", !Prefs.ruleDisabled(this, id)) { Prefs.setRuleDisabled(this, id, !it) }
         }
     }
 
